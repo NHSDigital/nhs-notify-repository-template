@@ -131,6 +131,28 @@ Only keep a build stage if you produce an artefact that Terraform does not consu
 The contract, security, UI and UI performance jobs call `make test-*` targets that do not exist in the template and will fail if you keep them without a script.
 Keep only the jobs you implement. Dynamic environments are normally created by the `pr_*` workflows below, so you may not need the set-up job at all.
 
+#### Contextual tests in a dynamic environment
+
+If this bounded context needs contextual tests against a deployed environment, use the scripted workflow in `nhs-notify-internal` rather than having it load actions from this repository's checkout.
+The internal workflow owns the shared GitHub Actions, so they can be covered by its action lockfile.
+The repository-specific script and its dependencies still execute from the selected commit and are not covered by that lockfile.
+
+1. Add `.github/actions/test-types.json`: a non-empty JSON array of kebab-case test names, such as `["integration"]`.
+2. Add `scripts/contextual-tests.sh` to validate and run the selected `TEST_TYPE`, for example through an existing `make test-*` target.
+   The test phase receives `CONTEXTUAL_TEST_PHASE=test`, `TARGET_ENVIRONMENT`, `TARGET_ACCOUNT_GROUP`, `TARGET_COMPONENT`, `PLAYWRIGHT_SHARD`, AWS credentials and `terraform_output.json`.
+   If a test produces a report, write `report-path` (relative to the repository root) and `report-name` to `$GITHUB_OUTPUT` before a possible test failure so the workflow can upload it on failure as well as success.
+3. Coordinate with the platform team to add a repository-specific dispatcher in `nhs-notify-internal`.
+   The dispatcher selects the repository, component and any required shared capabilities, then calls the reusable contextual-test workflow.
+   Optional preparation runs the script with `CONTEXTUAL_TEST_PHASE=setup` and requires cache paths configured in the dispatcher.
+4. Configure the acceptance stage to dispatch that workflow using the repository name, component, release version, target environment and account group.
+   Use the GitHub App credentials and role appropriate for the environment, and wait for the dispatched workflow to finish.
+   The selected branch, tag or commit must contain both the script and the test types file.
+5. Test the script and verify the dispatched workflow against a deployed environment, including test failures and any reports.
+   Merge the internal dispatcher before switching callers to it.
+
+See the [internal scripted contextual tests guidance](https://github.com/NHSDigital/nhs-notify-internal#scripted-contextual-tests) for the full input contract and supported capabilities.
+Do not introduce a target-repository acceptance action for the internal workflow to load.
+
 ### Other workflows
 
 | Workflow | State | Action |
