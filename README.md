@@ -125,9 +125,10 @@ flat directory of finished ZIPs through `zipDirectory`.
    `lambdas/<name>/dist/<name>.zip`. Passing a directory also exports flat copies
    for the shared action. Copy the starter scripts into a repo-owned location
    before removing the examples.
-2. Use [the disabled Lambda build stage](.github/workflows/stage-3-lambda-build.disabled)
-   as `stage-3-build.yaml`. Give the calling build job the permissions listed
-   there. Shared Modules handles image build, scan, checksums and GHCR publication.
+2. Use [Stage 3](.github/workflows/stage-3-build.yaml) for the Lambda build.
+   Its ZIP packaging runs in CI. Enable the Shared Modules build, scan and upload
+   steps after `7.0.0` is released, grant the publishing permissions listed
+   in the workflow and regenerate `actions.lock`.
    Put Lambda Dockerfiles in `lambdas/<name>/docker/Dockerfile`. The build context
    is `lambdas/<name>/`, so `COPY` paths are relative to the Lambda workspace.
 3. Use [the disabled cleanup workflow](.github/workflows/lambda-artefacts-pr-closed.disabled)
@@ -144,10 +145,9 @@ flat directory of finished ZIPs through `zipDirectory`.
    the image reference and apply pushes it to the existing ECR repository. Set
    `lambda_kms_key_arn` when enabling the example Terraform modules.
 
-The starter uses Shared Modules `7.0.0`. Once it is released, regenerate
-`.github/workflows/actions.lock` after enabling the workflows. The publisher
-expects at least one ZIP. Image-only repos can continue using their existing
-container workflow.
+The Shared Modules publisher expects at least one ZIP. Image-only repos can
+continue using their existing container workflow. Stage 3 is owned by the
+bounded context and is excluded from scheduled template sync.
 
 ## Design
 
