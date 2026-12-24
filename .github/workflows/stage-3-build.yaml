@@ -21,37 +21,51 @@ on:
         type: string
 
 jobs:
-  artefact-1:
-    name: "Artefact 1"
+  build:
+    name: Build Lambda artefacts
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    # When enabling publication, add packages: write and pull-requests: read here
+    # and to the build-stage caller. Share the cleanup/release concurrency group.
+    # concurrency:
+    #   group: ghcr-lambda-artefacts
+    #   queue: max
     steps:
-      - name: "Checkout code"
+      - name: Checkout source commit
         uses: actions/checkout@v7.0.1
-      - name: "Build artefact 1"
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js and pnpm
+        uses: $/.github/actions/node-install
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Package Lambda ZIPs
+        id: package-zips
         run: |
-          echo "Building artefact 1 ..."
-      - name: "Check artefact 1"
-        run: |
-          echo "Checking artefact 1 ..."
-      - name: "Upload artefact 1"
-        run: |
-          echo "Uploading artefact 1 ..."
-          # Use either action/cache or action/upload-artifact
-  artefact-n:
-    name: "Artefact n"
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - name: "Checkout code"
-        uses: actions/checkout@v7.0.1
-      - name: "Build artefact n"
-        run: |
-          echo "Building artefact n ..."
-      - name: "Check artefact n"
-        run: |
-          echo "Checking artefact n ..."
-      - name: "Upload artefact n"
-        run: |
-          echo "Uploading artefact n ..."
-          # Use either action/cache or action/upload-artifact
+          zip_directory=$(mktemp -d "$RUNNER_TEMP/lambda-zips.XXXXXX")
+          pnpm run package:lambdas "$zip_directory"
+          echo "zip-directory=$zip_directory" >> "$GITHUB_OUTPUT"
+
+      # Enable these steps and refresh actions.lock after Shared Modules 7.0.0 is released.
+      # - name: Build Lambda images
+      #   uses: NHSDigital/nhs-notify-shared-modules/.github/actions/build-lambda-artefacts@7.0.0
+      #   with:
+      #     phase: build
+
+      # - name: Scan Lambda images
+      #   uses: NHSDigital/nhs-notify-shared-modules/.github/actions/build-lambda-artefacts@7.0.0
+      #   with:
+      #     phase: scan
+
+      # - name: Upload Lambda artefacts to GHCR
+      #   uses: NHSDigital/nhs-notify-shared-modules/.github/actions/build-lambda-artefacts@7.0.0
+      #   with:
+      #     phase: upload
+      #     zipDirectory: ${{ steps.package-zips.outputs.zip-directory }}

@@ -51,10 +51,22 @@ variable "log_retention_in_days" {
   default     = 0
 }
 
-variable "force_lambda_code_deploy" {
-  type        = bool
-  description = "If the lambda package in s3 has the same commit id tag as the terraform build branch, the lambda will not update automatically. Set to True if making changes to Lambda code from on the same commit for example during development"
-  default     = false
+variable "lambda_image_uris" {
+  type        = map(string)
+  description = "Image URIs keyed by Lambda workspace directory name"
+  default     = {}
+}
+
+variable "lambda_ecr_repository_name" {
+  type        = string
+  description = "ECR repository for image Lambdas in this component"
+  default     = ""
+}
+
+variable "lambda_kms_key_arn" {
+  type        = string
+  description = "Existing KMS key ARN for the example Lambda functions"
+  default     = null
 }
 
 variable "parent_acct_environment" {
