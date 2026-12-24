@@ -1,0 +1,34 @@
+# Enable for repositories that publish the Lambda bundle to GHCR.
+name: Clean up PR Lambda artefacts
+
+on:
+  pull_request_target:
+    types: [closed]
+
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ghcr-lambda-artefacts
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise
+        uses: jdx/mise-action@v5.2.9
+        with:
+          install: false
+
+      - name: Clean up closed PR Lambda artefacts
+        uses: NHSDigital/nhs-notify-shared-modules/.github/actions/cleanup-lambda-artefacts@7.0.0
+        with:
+          pull-request: ${{ github.event.pull_request.number }}
+          dry-run: false

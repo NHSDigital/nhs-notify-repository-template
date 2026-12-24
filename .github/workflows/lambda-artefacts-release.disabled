@@ -1,0 +1,32 @@
+# Use this job in release_created.yaml and add it to the deployment job's needs.
+name: Tag Lambda artefacts for a published release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  tag-lambda-artefacts:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ghcr-lambda-artefacts
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up mise
+        uses: jdx/mise-action@v5.2.9
+        with:
+          install: false
+
+      - name: Tag the published bundle and images
+        uses: NHSDigital/nhs-notify-shared-modules/.github/actions/tag-lambda-release@7.0.0
+        with:
+          releaseTag: ${{ github.event.release.tag_name }}
