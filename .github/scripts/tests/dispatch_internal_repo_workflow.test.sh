@@ -9,10 +9,9 @@ trap 'rm -f -- "$payload" "$output" "$request"' EXIT
 export CAPTURE_PAYLOAD="$payload" CAPTURE_REQUEST="$request" GH_TOKEN=test-token
 
 curl() {
-  local arg previous='' is_post=false include_error_body=false
+  local arg previous='' is_post=false
   for arg in "$@"; do
     [[ "$arg" != POST ]] || is_post=true
-    [[ "$arg" != --fail-with-body ]] || include_error_body=true
     [[ "$arg" != https://* ]] || printf '%s' "$arg" > "$CAPTURE_REQUEST"
     if [[ "$previous" == -d ]]; then
       printf '%s' "$arg" > "$CAPTURE_PAYLOAD"
@@ -21,10 +20,7 @@ curl() {
   done
   if [[ "$is_post" == true ]]; then
     if [[ "${MOCK_DISPATCH_FAIL:-false}" == true ]]; then
-      if [[ "$include_error_body" == true ]]; then
-        echo '{"message":"dispatch rejected by GitHub"}'
-      fi
-      echo "curl: HTTP 422" >&2
+      echo "dispatch rejected" >&2
       return 22
     fi
     printf '%s' "${MOCK_DISPATCH_RESPONSE:-{\"workflow_run_id\":123}}"
@@ -56,7 +52,7 @@ if MOCK_DISPATCH_FAIL=true bash "$script" "${args[@]}" > "$output" 2>&1; then
   echo "A failed dispatch was accepted" >&2
   exit 1
 fi
-grep -q 'dispatch rejected by GitHub' "$output"
+grep -q 'Failed to trigger workflow.*dispatch rejected' "$output"
 
 if MOCK_DISPATCH_RESPONSE='{}' bash "$script" "${args[@]}" > "$output" 2>&1; then
   echo "A dispatch without a run ID was accepted" >&2

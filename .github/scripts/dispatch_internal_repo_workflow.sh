@@ -200,7 +200,7 @@ echo "[INFO] Triggering workflow '$targetWorkflow' in nhs-notify-internal..."
 
 if ! trigger_response=$(curl -s -S -L \
   --proto '=https' \
-  --fail-with-body \
+  --fail \
   -X POST \
   -H "$GITHUB_API_ACCEPT_HEADER" \
   -H "Authorization: Bearer ${PR_TRIGGER_PAT}" \
