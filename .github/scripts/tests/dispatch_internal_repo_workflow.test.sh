@@ -4,14 +4,15 @@ set -euo pipefail
 repo_root=$(git rev-parse --show-toplevel)
 payload=$(mktemp)
 output=$(mktemp)
-trap 'rm -f -- "$payload" "$output"' EXIT
-export CAPTURE_PAYLOAD="$payload" GH_TOKEN=test-token
+request=$(mktemp)
+trap 'rm -f -- "$payload" "$output" "$request"' EXIT
+export CAPTURE_PAYLOAD="$payload" CAPTURE_REQUEST="$request" GH_TOKEN=test-token
 
 curl() {
-  local arg previous='' is_post=false is_list=false
+  local arg previous='' is_post=false
   for arg in "$@"; do
     [[ "$arg" != POST ]] || is_post=true
-    [[ "$arg" != *'actions/runs?event=workflow_dispatch'* ]] || is_list=true
+    [[ "$arg" != https://* ]] || printf '%s' "$arg" > "$CAPTURE_REQUEST"
     if [[ "$previous" == -d ]]; then
       printf '%s' "$arg" > "$CAPTURE_PAYLOAD"
     fi
@@ -22,11 +23,9 @@ curl() {
       echo "dispatch rejected" >&2
       return 22
     fi
-    printf '{}'
-  elif [[ "$is_list" == true ]]; then
-    printf '%s' '{"workflow_runs":[{"path":".github/workflows/test.yaml","name":"main nhs-notify-example-dev app apply","url":"https://api.github.com/repos/org/repo/actions/runs/1"}]}'
+    printf '%s' "${MOCK_DISPATCH_RESPONSE:-{\"workflow_run_id\":123}}"
   else
-    printf '%s' '{"status":"completed","conclusion":"success"}'
+    printf '%s' "{\"status\":\"completed\",\"conclusion\":\"${MOCK_CONCLUSION:-success}\"}"
   fi
 }
 sleep() { :; }
@@ -39,6 +38,7 @@ args=(--releaseVersion "$sha" --targetWorkflow test.yaml --targetEnvironment mai
 
 bash "$script" "${args[@]}" --infraRepoName nhs-notify-example --sourceLabel main > "$output"
 jq -e --arg sha "$sha" '.inputs.releaseVersion == $sha and .inputs.infraRepoName == "nhs-notify-example" and .inputs.sourceLabel == "main"' "$payload" > /dev/null
+grep -q '/actions/runs/123$' "$request"
 
 bash "$script" "${args[@]}" > "$output"
 jq -e --arg sha "$sha" '.inputs.releaseVersion == $sha and (.inputs | has("infraRepoName") | not) and (.inputs | has("sourceLabel") | not)' "$payload" > /dev/null
@@ -53,3 +53,13 @@ if MOCK_DISPATCH_FAIL=true bash "$script" "${args[@]}" > "$output" 2>&1; then
   exit 1
 fi
 grep -q 'Failed to trigger workflow.*dispatch rejected' "$output"
+
+if MOCK_DISPATCH_RESPONSE='{}' bash "$script" "${args[@]}" > "$output" 2>&1; then
+  echo "A dispatch without a run ID was accepted" >&2
+  exit 1
+fi
+
+if MOCK_CONCLUSION=failure bash "$script" "${args[@]}" > "$output" 2>&1; then
+  echo "A failed dispatched workflow was accepted" >&2
+  exit 1
+fi

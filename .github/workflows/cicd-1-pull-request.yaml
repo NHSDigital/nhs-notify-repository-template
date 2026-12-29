@@ -12,7 +12,7 @@ on:
       - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}-{1}', github.workflow, github.run_id) || format('{0}-{1}', github.workflow, github.head_ref || github.ref_name) }}
   cancel-in-progress: true
 
 jobs:
@@ -101,7 +101,7 @@ jobs:
     name: "Build stage"
     needs: [metadata, test-stage]
     uses: ./.github/workflows/stage-3-build.yaml
-    if: needs.metadata.outputs.does_pull_request_exist == 'true' || (github.event_name == 'pull_request' && (github.event.action == 'opened' || github.event.action == 'reopened')) || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     with:
       build_datetime: "${{ needs.metadata.outputs.build_datetime }}"
       build_timestamp: "${{ needs.metadata.outputs.build_timestamp }}"
@@ -119,3 +119,38 @@ jobs:
       build_epoch: "${{ needs.metadata.outputs.build_epoch }}"
       version: "${{ needs.metadata.outputs.version }}"
     secrets: inherit
+  # Enable after configuring publication and pr_closed.yaml.
+  # deploy-dev:
+  #   name: "Deploy main to dev"
+  #   needs: [acceptance-stage]
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #   runs-on: ubuntu-latest
+  #   permissions:
+  #     actions: write
+  #   steps:
+  #     - name: Dispatch and monitor PR Closed deployment
+  #       env:
+  #         GH_TOKEN: ${{ github.token }}
+  #       run: |
+  #         run_id=$(gh api --method POST \
+  #           -H "X-GitHub-Api-Version: 2026-03-10" \
+  #           "repos/$GITHUB_REPOSITORY/actions/workflows/pr_closed.yaml/dispatches" \
+  #           -f ref=main -f "inputs[source_ref]=$GITHUB_SHA" \
+  #           --jq '.workflow_run_id | select(type == "number")')
+  #         if [[ -z "$run_id" ]]; then
+  #           echo "::error::GitHub did not return a deployment workflow run ID."
+  #           exit 1
+  #         fi
+  #         echo "Deployment workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
+  #         while true; do
+  #           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+  #           status=$(jq -r '.status' <<< "$run")
+  #           if [[ "$status" == "completed" ]]; then
+  #             conclusion=$(jq -r '.conclusion' <<< "$run")
+  #             echo "Deployment workflow conclusion: $conclusion"
+  #             [[ "$conclusion" == "success" ]]
+  #             exit
+  #           fi
+  #           echo "Deployment workflow status: $status"
+  #           sleep 15
+  #         done

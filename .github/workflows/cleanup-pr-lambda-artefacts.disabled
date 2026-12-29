@@ -1,4 +1,5 @@
-# Enable for repositories that publish the Lambda bundle to GHCR.
+## This workflow is DISABLED.
+## Rename to .yaml for repositories that publish Lambda bundles to GHCR.
 name: Clean up PR Lambda artefacts
 
 on:
@@ -7,6 +8,7 @@ on:
 
 jobs:
   cleanup:
+    name: Clean up closed PR Lambda artefacts
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     concurrency:
@@ -25,6 +27,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5.2.9
         with:
+          version: "2026.11.9"
           install: false
 
       - name: Clean up closed PR Lambda artefacts
