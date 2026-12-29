@@ -6,6 +6,7 @@
 #   ./dispatch_internal_repo_workflow.sh \
 #     --infraRepoName <repo> \
 #     --releaseVersion <version> \
+#     --sourceLabel <label> \
 #     --targetWorkflow <workflow.yaml> \
 #     --targetEnvironment <env> \
 #     --targetComponent <component> \
@@ -17,7 +18,8 @@
 #     --shardCount <count>
 
 #
-# All arguments are required except terraformAction, and internalRef.
+# infraRepoName, sourceLabel, terraformAction, internalRef, overrides,
+# overrideRoleName and shardCount are optional. The target must support any inputs supplied.
 # Example:
 #   ./dispatch_internal_repo_workflow.sh \
 #     --infraRepoName "nhs-notify-dns" \
@@ -38,8 +40,9 @@ usage() {
   cat >&2 <<'EOF'
 Usage:
   ./dispatch_internal_repo_workflow.sh \
-    --infraRepoName <repo> \
+    [--infraRepoName <repo>] \
     --releaseVersion <version> \
+    [--sourceLabel <label>] \
     --targetWorkflow <workflow.yaml> \
     --targetEnvironment <env> \
     --targetComponent <component> \
@@ -74,6 +77,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --releaseVersion) # Release version, commit, or tag to deploy (required)
       releaseVersion="$2"
+      shift 2
+      ;;
+    --sourceLabel) # Optional source label for the target workflow run title
+      sourceLabel="$2"
       shift 2
       ;;
     --targetWorkflow) # Name of the workflow file to call in nhs-notify-internal (required)
@@ -119,7 +126,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-require_arg "--infraRepoName" "${infraRepoName:-}"
 require_arg "--releaseVersion" "${releaseVersion:-}"
 require_arg "--targetWorkflow" "${targetWorkflow:-}"
 require_arg "--targetEnvironment" "${targetEnvironment:-}"
@@ -146,8 +152,9 @@ if [[ -z "$internalRef" ]]; then
 fi
 
 echo "==================== Workflow Dispatch Parameters ===================="
-echo "  infraRepoName:      $infraRepoName"
+echo "  infraRepoName:      ${infraRepoName:-}"
 echo "  releaseVersion:     $releaseVersion"
+echo "  sourceLabel:        ${sourceLabel:-}"
 echo "  targetWorkflow:     $targetWorkflow"
 echo "  targetEnvironment:  $targetEnvironment"
 echo "  targetComponent:    $targetComponent"
@@ -160,8 +167,9 @@ echo "  shardCount:         ${shardCount:-}"
 
 DISPATCH_EVENT=$(jq -ncM \
   --arg internalRef "$internalRef" \
-  --arg infraRepoName "$infraRepoName" \
+  --arg infraRepoName "${infraRepoName:-}" \
   --arg releaseVersion "$releaseVersion" \
+  --arg sourceLabel "${sourceLabel:-}" \
   --arg targetEnvironment "$targetEnvironment" \
   --arg targetAccountGroup "$targetAccountGroup" \
   --arg targetComponent "$targetComponent" \
@@ -174,6 +182,7 @@ DISPATCH_EVENT=$(jq -ncM \
     "ref": $internalRef,
     "inputs": (
       (if $infraRepoName != "" then { "infraRepoName": $infraRepoName } else {} end) +
+      (if $sourceLabel != "" then { "sourceLabel": $sourceLabel } else {} end) +
       (if $terraformAction != "" then { "terraformAction": $terraformAction } else {} end) +
       (if $overrideRoleName != "" then { "overrideRoleName": $overrideRoleName } else {} end) +
       (if $shardCount != "" then { "shardCount": $shardCount } else {} end) +
@@ -189,7 +198,7 @@ DISPATCH_EVENT=$(jq -ncM \
 
 echo "[INFO] Triggering workflow '$targetWorkflow' in nhs-notify-internal..."
 
-trigger_response=$(curl -s -L \
+if ! trigger_response=$(curl -s -S -L \
   --proto '=https' \
   --fail \
   -X POST \
@@ -197,9 +206,7 @@ trigger_response=$(curl -s -L \
   -H "Authorization: Bearer ${PR_TRIGGER_PAT}" \
   -H "$GITHUB_API_VERSION_HEADER" \
   "https://api.github.com/repos/NHSDigital/nhs-notify-internal/actions/workflows/$targetWorkflow/dispatches" \
-  -d "$DISPATCH_EVENT" 2>&1)
-
-if [[ $? -ne 0 ]]; then
+  -d "$DISPATCH_EVENT" 2>&1); then
   echo "[ERROR] Failed to trigger workflow. Response: $trigger_response" >&2
   exit 1
 fi

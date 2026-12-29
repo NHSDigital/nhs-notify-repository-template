@@ -127,13 +127,21 @@ flat directory of finished ZIPs through `zipDirectory`.
    before removing the examples.
 2. Use [Stage 3](.github/workflows/stage-3-build.yaml) for the Lambda build.
    Its ZIP packaging runs in CI. Enable the Shared Modules build, scan and upload
-   steps after `7.0.0` is released, grant the publishing permissions listed
+   steps, grant the publishing permissions listed
    in the workflow and regenerate `actions.lock`.
    Put Lambda Dockerfiles in `lambdas/<name>/docker/Dockerfile`. The build context
    is `lambdas/<name>/`, so `COPY` paths are relative to the Lambda workspace.
 3. Use [the disabled cleanup workflow](.github/workflows/lambda-artefacts-pr-closed.disabled)
-   for PR-close retention. For static dev, dispatch Internal after successful
-   main CI, passing the published commit. For releases, add
+   for PR-close retention. For static dev, configure and enable
+   [PR Closed](.github/workflows/pr_closed.disabled), then copy the concurrency
+   block and deployment job from [the CI starter](.github/workflows/lambda-artefacts-deploy-stage.disabled)
+   into CI. This deploys the published commit after successful main CI and skips
+   it if main has advanced; manual dispatch still deploys main. Configure the
+   target Internal workflow and account group, components and GitHub App secrets.
+   Pass `--sourceLabel main` only if the Internal workflow supports that input.
+   The dispatch helper matches the Internal workflow and run title; it can select
+   an earlier run, so verify its run URL when reviewing a deployment.
+   For releases, add
    [the retagging job](.github/workflows/lambda-artefacts-release.disabled) to the
    existing release workflow and make deployment depend on it. The release
    reuses the image and ZIP bundle already published for its commit.

@@ -1,73 +1,76 @@
 ## This workflow is DISABLED.
-## To enable, rename from .disabled to .yaml and replace any references as per the comments.
+## Rename to .yaml and replace the component, workflow and account-group examples.
 name: PR Closed
 
 on:
   workflow_dispatch:
-  pull_request:
-    types: [closed]
-    branches:
-      - main
+    inputs:
+      source_ref:
+        description: Source commit or ref to deploy
+        type: string
+        default: main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: dev-main-deployment
+  queue: max
 
 jobs:
-  check-merge-or-workflow-dispatch:
+  check-main:
+    name: Check current main commit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       deploy: ${{ steps.check.outputs.deploy }}
     steps:
-      - name: Check if PR was merged or workflow is triggered by workflow_dispatch
+      - name: Check deployment source
         id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "deploy=true" >> $GITHUB_OUTPUT
-            echo "Job triggered by workflow_dispatch - running 'deploy-main'"
-          elif [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.merged }}" == "true" ]]; then
-            echo "deploy=true" >> $GITHUB_OUTPUT
-            echo "Job triggered by Merged PR - running 'deploy-main'"
-          else
-            echo "deploy=false" >> $GITHUB_OUTPUT
-            echo "Job not triggered by workflow_dispatch or Merged PR - Skipping 'deploy-main'"
+          if [[ "$SOURCE_REF" != "main" ]]; then
+            current_main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$SOURCE_REF" != "$current_main" ]]; then
+              echo "::notice::Skipping deployment: $SOURCE_REF is no longer the main commit."
+              echo "deploy=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
 
   deploy-main:
-    needs: check-merge-or-workflow-dispatch
+    needs: check-main
+    if: needs.check-main.outputs.deploy == 'true'
     name: Deploy changes to main in dev AWS account
     runs-on: ubuntu-latest
-    if: needs.check-merge-or-workflow-dispatch.outputs.deploy == 'true'
-
     permissions:
       id-token: write
       contents: read
-
     strategy:
       max-parallel: 1
       matrix:
-        component: [acct, app]
-
+        component: [acct, app] # Replace with the repository's components.
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5.0.0
-
-      - name: "Generate GitHub App token for nhs-notify-internal access"
+        uses: actions/checkout@v7.0.1
+      - name: Generate GitHub App token for nhs-notify-internal access
         id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@v3.3.0
         with:
           repositories: nhs-notify-internal
           client-id: ${{ secrets.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PEM_FILE }}
-
-      - name: Updating Main Environment
+      - name: Update main environment
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          COMPONENT: ${{ matrix.component }}
         run: |
           bash .github/scripts/dispatch_internal_repo_workflow.sh \
-            --releaseVersion "main" \
-            --targetWorkflow "dispatch-deploy-static-notify-bounded-context-env.yaml" ## Replace with correct targetWorkflow \
+            --releaseVersion "$SOURCE_REF" \
+            --targetWorkflow "dispatch-deploy-static-notify-bounded-context-env.yaml" \
             --targetEnvironment "main" \
-            --targetAccountGroup "nhs-notify-bounded-context-dev" ## Replace with correct targetAccountGroup \
-            --targetComponent "${{ matrix.component }}" \
+            --targetAccountGroup "nhs-notify-bounded-context-dev" \
+            --targetComponent "$COMPONENT" \
             --terraformAction "apply"
