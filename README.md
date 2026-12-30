@@ -132,12 +132,11 @@ flat directory of finished ZIPs through `zipDirectory`.
    Put Lambda Dockerfiles in `lambdas/<name>/docker/Dockerfile`. The build context
    is `lambdas/<name>/`, so `COPY` paths are relative to the Lambda workspace.
 3. Enable [cleanup](.github/workflows/cleanup-pr-lambda-artefacts.disabled)
-   for PR-close retention. For static dev, configure and enable
-   [PR Closed](.github/workflows/pr_closed.disabled) and uncomment the deployment
+   for PR-close retention. For static dev, configure and enable the deployment
    job in [CI](.github/workflows/cicd-1-pull-request.yaml). This deploys the
    published commit after successful main CI and skips it if main has advanced;
-   manual dispatch still deploys main. Configure the
-   target Internal workflow and account group, components and GitHub App secrets.
+   main CI runs are serialized and a newer waiting run replaces an older one.
+   Configure the target Internal workflow and account group, components and GitHub App secrets.
    Pass `--sourceLabel main` only if the Internal workflow supports that input.
    The dispatch helper monitors the exact Internal workflow run returned by GitHub.
    Enable and configure [the release workflow](.github/workflows/release_created.disabled)

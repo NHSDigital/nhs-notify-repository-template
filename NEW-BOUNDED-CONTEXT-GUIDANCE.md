@@ -162,7 +162,6 @@ Do not introduce a target-repository acceptance action for the internal workflow
 | `cicd-3-deploy.yaml` | **Example, remove** | Deploys a `docs/` site to GitHub Pages. Delete it unless you create a docs site. |
 | `pr_create_dynamic_env.disabled` | **Placeholder, disabled** | Dispatches `nhs-notify-internal` to create a per-PR environment. |
 | `pr_destroy_dynamic_env.disabled` | **Placeholder, disabled** | Tears that environment down. |
-| `pr_closed.disabled` | **Placeholder, disabled** | Cleans up on PR close. |
 | `release_created.disabled` | **Placeholder, disabled** | Dispatches a static environment deployment when a release is published. |
 
 To enable a `.disabled` workflow, rename it to `.yaml` and resolve every `## Replace with ...` comment:

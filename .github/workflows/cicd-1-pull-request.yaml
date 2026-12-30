@@ -12,8 +12,8 @@ on:
       - main
 
 concurrency:
-  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}-{1}', github.workflow, github.run_id) || format('{0}-{1}', github.workflow, github.head_ref || github.ref_name) }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'push' && 'dev-main-deployment' || format('{0}-{1}', github.workflow, github.head_ref || github.ref_name) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   metadata:
@@ -119,38 +119,50 @@ jobs:
       build_epoch: "${{ needs.metadata.outputs.build_epoch }}"
       version: "${{ needs.metadata.outputs.version }}"
     secrets: inherit
-  # Enable after configuring publication and pr_closed.yaml.
+  # Enable after configuring publication, the components and the Internal workflow.
   # deploy-dev:
   #   name: "Deploy main to dev"
   #   needs: [acceptance-stage]
   #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
   #   runs-on: ubuntu-latest
   #   permissions:
-  #     actions: write
+  #     contents: read
+  #     id-token: write
   #   steps:
-  #     - name: Dispatch and monitor PR Closed deployment
+  #     - name: Check deployment source
+  #       id: check
   #       env:
   #         GH_TOKEN: ${{ github.token }}
   #       run: |
-  #         run_id=$(gh api --method POST \
-  #           -H "X-GitHub-Api-Version: 2026-03-10" \
-  #           "repos/$GITHUB_REPOSITORY/actions/workflows/pr_closed.yaml/dispatches" \
-  #           -f ref=main -f "inputs[source_ref]=$GITHUB_SHA" \
-  #           --jq '.workflow_run_id | select(type == "number")')
-  #         if [[ -z "$run_id" ]]; then
-  #           echo "::error::GitHub did not return a deployment workflow run ID."
-  #           exit 1
+  #         current_main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+  #         if [[ "$GITHUB_SHA" != "$current_main" ]]; then
+  #           echo "::notice::Skipping deployment: $GITHUB_SHA is no longer the main commit."
+  #           echo "deploy=false" >> "$GITHUB_OUTPUT"
+  #         else
+  #           echo "deploy=true" >> "$GITHUB_OUTPUT"
   #         fi
-  #         echo "Deployment workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
-  #         while true; do
-  #           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
-  #           status=$(jq -r '.status' <<< "$run")
-  #           if [[ "$status" == "completed" ]]; then
-  #             conclusion=$(jq -r '.conclusion' <<< "$run")
-  #             echo "Deployment workflow conclusion: $conclusion"
-  #             [[ "$conclusion" == "success" ]]
-  #             exit
-  #           fi
-  #           echo "Deployment workflow status: $status"
-  #           sleep 15
+  #     - name: Checkout repository
+  #       if: steps.check.outputs.deploy == 'true'
+  #       uses: actions/checkout@v7.0.1
+  #     - name: Generate GitHub App token for nhs-notify-internal access
+  #       if: steps.check.outputs.deploy == 'true'
+  #       id: app-token
+  #       uses: actions/create-github-app-token@v3.3.0
+  #       with:
+  #         repositories: nhs-notify-internal
+  #         client-id: ${{ secrets.APP_CLIENT_ID }}
+  #         private-key: ${{ secrets.APP_PEM_FILE }}
+  #     - name: Update main environment
+  #       if: steps.check.outputs.deploy == 'true'
+  #       env:
+  #         GH_TOKEN: ${{ steps.app-token.outputs.token }}
+  #       run: |
+  #         for component in acct app; do
+  #           bash .github/scripts/dispatch_internal_repo_workflow.sh \
+  #             --releaseVersion "$GITHUB_SHA" \
+  #             --targetWorkflow "dispatch-deploy-static-notify-bounded-context-env.yaml" \
+  #             --targetEnvironment "main" \
+  #             --targetAccountGroup "nhs-notify-bounded-context-dev" \
+  #             --targetComponent "$component" \
+  #             --terraformAction "apply"
   #         done
