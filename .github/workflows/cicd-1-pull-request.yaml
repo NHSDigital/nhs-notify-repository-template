@@ -12,8 +12,8 @@ on:
       - main
 
 concurrency:
-  group: ${{ github.event_name == 'push' && 'dev-main-deployment' || format('{0}-{1}', github.workflow, github.head_ref || github.ref_name) }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}-{1}', github.workflow, github.run_id) || format('{0}-{1}', github.workflow, github.head_ref || github.ref_name) }}
+  cancel-in-progress: true
 
 jobs:
   metadata:

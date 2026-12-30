@@ -134,8 +134,8 @@ flat directory of finished ZIPs through `zipDirectory`.
 3. Enable [cleanup](.github/workflows/cleanup-pr-lambda-artefacts.disabled)
    for PR-close retention. For static dev, configure and enable the deployment
    job in [CI](.github/workflows/cicd-1-pull-request.yaml). This deploys the
-   published commit after successful main CI and skips it if main has advanced;
-   main CI runs are serialized and a newer waiting run replaces an older one.
+   published commit after successful main CI and skips it if main has advanced
+   when checked. Main CI runs can overlap.
    Configure the target Internal workflow and account group, components and GitHub App secrets.
    Pass `--sourceLabel main` only if the Internal workflow supports that input.
    The dispatch helper monitors the exact Internal workflow run returned by GitHub.
