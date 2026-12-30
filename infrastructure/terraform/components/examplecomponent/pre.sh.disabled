@@ -16,7 +16,8 @@ if [[ "${GITHUB_ACTIONS:-false}" == true ]]; then
   TF_VAR_lambda_image_uris=$(jq -sce --arg commit "$source_commit" '
     select(length == 1) | first | select(.commit == $commit) | .images | objects
   ' "$deployment_manifest") || return
-  export TF_VAR_lambda_image_uris
+  # Terraform requires this case-sensitive name.
+  export TF_VAR_lambda_image_uris # NOSONAR
   return 0
 fi
 
@@ -27,5 +28,6 @@ pnpm --dir "$repo_root" run package:lambdas || return
 if [[ -n "${TF_VAR_lambda_ecr_repository_name:-}" && -z "${TF_VAR_lambda_image_uris:-}" ]]; then
   TF_VAR_lambda_image_uris=$(bash "$repo_root/scripts/artefacts/examples/prepare-local-lambda-images.sh" \
     "$repo_root" "$TF_VAR_lambda_ecr_repository_name") || return
-  export TF_VAR_lambda_image_uris
+  # Terraform requires this case-sensitive name.
+  export TF_VAR_lambda_image_uris # NOSONAR
 fi
