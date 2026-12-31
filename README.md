@@ -30,6 +30,7 @@ Any code files or example documentation that is not used in the new repository s
     - [Configuration](#configuration)
   - [Usage](#usage)
     - [Testing](#testing)
+  - [Lambda artefact starter](#lambda-artefact-starter)
   - [Design](#design)
     - [Diagrams](#diagrams)
     - [Modularity](#modularity)
@@ -112,6 +113,51 @@ After a successful installation, provide an informative example of how this proj
 ### Testing
 
 There are `make` tasks for you to configure to run your tests.  Run `make test` to see how they work.  You should be able to use the same entry points for local development as in your CI pipeline.
+
+## Lambda artefact starter
+
+Use this starter for a bounded context that publishes Lambda ZIPs to GHCR. A repo
+can replace the packaging script with its own command. The shared action takes a
+flat directory of finished ZIPs through `zipDirectory`.
+
+1. Use `pnpm run package:lambdas` for both CI and local builds. The starter skips
+   image packages and discovers ZIP packages by their `build:archive`,
+   `build-lambda` or `lambda-build` script. It excludes directories named
+   `test`, `tests` or `__tests__` from ZIPs and writes
+   `lambdas/<name>/dist/<name>.zip`; passing a directory also exports flat copies
+   for the shared action. Copy the starter scripts into a repo-owned location
+   before removing the examples. The ZIP and image examples are separate Lambda
+   packages: `example-lambda` and `example-container-lambda`.
+2. Use [Stage 3](.github/workflows/stage-3-build.yaml) for the Lambda build.
+   Its ZIP packaging runs in CI. Enable the Shared Modules build, scan and upload
+   steps, grant the publishing permissions listed
+   in the workflow and regenerate `actions.lock`.
+   Put Lambda Dockerfiles in `lambdas/<name>/docker/Dockerfile` and enable the
+   package's `build:container` script. The package builds and loads the image
+   named by `LAMBDA_IMAGE_URI`, applying the `LAMBDA_IMAGE_REVISION` and
+   `LAMBDA_IMAGE_SOURCE` labels via the provided Docker Make target. The build
+   context is `lambdas/<name>/`, so `COPY` paths are relative to the workspace.
+3. Enable [cleanup](.github/workflows/cleanup-pr-lambda-artefacts.disabled)
+   for PR-close retention. For static dev, configure and enable the deployment
+   job in [CI](.github/workflows/cicd-1-pull-request.yaml). This deploys the
+   published commit after successful main CI and skips it if main has advanced
+   when checked. Main CI runs can overlap.
+   Configure the target Internal workflow and account group, components and GitHub App secrets.
+   Pass `--sourceLabel main` only if the Internal workflow supports that input.
+   The dispatch helper monitors the exact Internal workflow run returned by GitHub.
+   Enable and configure [the release workflow](.github/workflows/release_created.disabled)
+   to retag the existing image and ZIP bundle before deploying it.
+4. Use the [disabled Terraform pre-hook](infrastructure/terraform/components/examplecomponent/pre.sh.disabled)
+   and the adjacent Lambda examples for the component. Internal stages the ZIPs
+   and the matching `lambdas/deployment-manifest.json` for Terraform. Locally
+   the same ZIP command runs against the checkout. Set
+   `TF_VAR_lambda_ecr_repository_name` for local image builds. Plan calculates
+   the image reference and apply pushes it to the existing ECR repository. Set
+   `lambda_kms_key_arn` when enabling the example Terraform modules.
+
+The Shared Modules publisher expects at least one ZIP. Image-only repos can
+continue using their existing container workflow. Stage 3 is owned by the
+bounded context and is excluded from scheduled template sync.
 
 ## Design
 

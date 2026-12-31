@@ -15,9 +15,6 @@
   },
   "name": "nhs-notify-repository-template-example-lambda",
   "private": true,
-  "unused-scripts": {
-    "build:container": "cd ../.. && make docker-build-and-push base_image=public.ecr.aws/lambda/nodejs:24 dir=lambdas/example-lambda"
-  },
   "scripts": {
     "build:archive": "rm -rf dist && pnpm exec esbuild --bundle --minify --sourcemap --target=es2020 --platform=node --loader:.node=file --entry-names=[name] --outdir=dist src/index.ts",
     "lint": "eslint .",

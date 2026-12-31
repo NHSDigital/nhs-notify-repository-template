@@ -18,6 +18,10 @@ docker-push: # Push container image to registry - required: DOCKER_IMAGE @Develo
 
 docker-build-and-push: # Build and push container in one workflow - required: base_image=[base image]; optional: dir=[container directory], ecr_repo=[ECR repo name], container_name=[container name] @Development
 	@dir=$(or ${dir}, .); \
+	if [ -n "$${LAMBDA_IMAGE_URI:-}" ]; then \
+		${MAKE} docker-build base_image=${base_image} dir="$${dir}" DOCKER_IMAGE="$${LAMBDA_IMAGE_URI}"; \
+		exit $$?; \
+	fi; \
 	export DOCKER_IMAGE=$$(source scripts/docker/docker.lib.sh && \
 		CONTAINER_IMAGE_PREFIX="$${CONTAINER_IMAGE_PREFIX}" \
 		CONTAINER_IMAGE_SUFFIX="$${CONTAINER_IMAGE_SUFFIX:-}" \

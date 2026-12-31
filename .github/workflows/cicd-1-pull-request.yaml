@@ -12,7 +12,7 @@ on:
       - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}-{1}', github.workflow, github.run_id) || format('{0}-{1}', github.workflow, github.head_ref || github.ref_name) }}
   cancel-in-progress: true
 
 jobs:
@@ -101,7 +101,7 @@ jobs:
     name: "Build stage"
     needs: [metadata, test-stage]
     uses: ./.github/workflows/stage-3-build.yaml
-    if: needs.metadata.outputs.does_pull_request_exist == 'true' || (github.event_name == 'pull_request' && (github.event.action == 'opened' || github.event.action == 'reopened')) || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     with:
       build_datetime: "${{ needs.metadata.outputs.build_datetime }}"
       build_timestamp: "${{ needs.metadata.outputs.build_timestamp }}"
@@ -119,3 +119,50 @@ jobs:
       build_epoch: "${{ needs.metadata.outputs.build_epoch }}"
       version: "${{ needs.metadata.outputs.version }}"
     secrets: inherit
+  # Enable after configuring publication, the components and the Internal workflow.
+  # deploy-dev:
+  #   name: "Deploy main to dev"
+  #   needs: [acceptance-stage]
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #   runs-on: ubuntu-latest
+  #   permissions:
+  #     contents: read
+  #     id-token: write
+  #   steps:
+  #     - name: Check deployment source
+  #       id: check
+  #       env:
+  #         GH_TOKEN: ${{ github.token }}
+  #       run: |
+  #         current_main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+  #         if [[ "$GITHUB_SHA" != "$current_main" ]]; then
+  #           echo "::notice::Skipping deployment: $GITHUB_SHA is no longer the main commit."
+  #           echo "deploy=false" >> "$GITHUB_OUTPUT"
+  #         else
+  #           echo "deploy=true" >> "$GITHUB_OUTPUT"
+  #         fi
+  #     - name: Checkout repository
+  #       if: steps.check.outputs.deploy == 'true'
+  #       uses: actions/checkout@v7.0.1
+  #     - name: Generate GitHub App token for nhs-notify-internal access
+  #       if: steps.check.outputs.deploy == 'true'
+  #       id: app-token
+  #       uses: actions/create-github-app-token@v3.3.0
+  #       with:
+  #         repositories: nhs-notify-internal
+  #         client-id: ${{ secrets.APP_CLIENT_ID }}
+  #         private-key: ${{ secrets.APP_PEM_FILE }}
+  #     - name: Update main environment
+  #       if: steps.check.outputs.deploy == 'true'
+  #       env:
+  #         GH_TOKEN: ${{ steps.app-token.outputs.token }}
+  #       run: |
+  #         for component in acct app; do
+  #           bash .github/scripts/dispatch_internal_repo_workflow.sh \
+  #             --releaseVersion "$GITHUB_SHA" \
+  #             --targetWorkflow "dispatch-deploy-static-notify-bounded-context-env.yaml" \
+  #             --targetEnvironment "main" \
+  #             --targetAccountGroup "nhs-notify-bounded-context-dev" \
+  #             --targetComponent "$component" \
+  #             --terraformAction "apply"
+  #         done

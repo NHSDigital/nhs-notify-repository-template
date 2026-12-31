@@ -481,6 +481,15 @@ function docker-build-container() {
   chmod +x ./build.sh
   ./build.sh
 
+  local -a image_metadata=()
+  if [[ -n "${LAMBDA_IMAGE_REVISION:-}" ]]; then
+    image_metadata+=(--build-arg "BUILD_COMMIT=${LAMBDA_IMAGE_REVISION}")
+    image_metadata+=(--label "org.opencontainers.image.revision=${LAMBDA_IMAGE_REVISION}")
+  fi
+  if [[ -n "${LAMBDA_IMAGE_SOURCE:-}" ]]; then
+    image_metadata+=(--label "org.opencontainers.image.source=${LAMBDA_IMAGE_SOURCE}")
+  fi
+
   # Build the Docker image
   echo "Building container image..."
   docker buildx build \
@@ -489,6 +498,7 @@ function docker-build-container() {
     --provenance=false \
     --sbom=false \
     --build-arg BASE_IMAGE="${BASE_IMAGE}" \
+    "${image_metadata[@]}" \
     -t "${DOCKER_IMAGE}" \
     --load \
     .

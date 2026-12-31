@@ -1,0 +1,24 @@
+{
+  "//": "PLEASE UPDATE THE NAME APPROPRIATELY.",
+  "devDependencies": {
+    "@tsconfig/node22": "catalog:tools",
+    "@types/jest": "catalog:test",
+    "esbuild": "catalog:tools",
+    "jest": "catalog:test",
+    "ts-jest": "catalog:test",
+    "typescript": "catalog:tools"
+  },
+  "engines": {
+    "node": ">=24.14.1"
+  },
+  "name": "nhs-notify-repository-template-example-container-lambda",
+  "private": true,
+  "scripts": {
+    "build:container": "cd ../.. && make docker-build-and-push base_image=public.ecr.aws/lambda/nodejs:24 dir=lambdas/example-container-lambda",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test:unit": "jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "version": "0.0.1"
+}

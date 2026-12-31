@@ -18,6 +18,7 @@ cd "$(git rev-parse --show-toplevel)"
 # tasks in scripts/test.mk.
 
 # run tests
+bash .github/scripts/tests/dispatch_internal_repo_workflow.test.sh
 pnpm install --frozen-lockfile
 pnpm run test:unit:silent
 

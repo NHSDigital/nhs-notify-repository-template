@@ -54,6 +54,11 @@ cp "${MERGE_FILE}" "${TMP_SYNC_MERGE}/.gitignore"
 is_ignored() {
   local file="$1"
 
+  # Bounded contexts own their build stage, including its publication settings.
+  if [[ "$file" == .github/workflows/stage-3-build.yaml ]]; then
+    return 0
+  fi
+
   # Ignore .git directories and files
   if [[ "$file" == *.git/* ]]; then
     return 0

@@ -45,6 +45,7 @@
     "generate-dependencies": "pnpm -r run --if-present generate-dependencies || true",
     "lint": "pnpm -r run lint",
     "lint:fix": "pnpm -r run lint:fix",
+    "package:lambdas": "bash scripts/artefacts/examples/package-lambda-zips.sh",
     "start": "pnpm --filter frontend run start",
     "test:unit": "pnpm -r run test:unit",
     "test:unit:silent": "LOG_LEVEL=silent pnpm -r run test:unit",

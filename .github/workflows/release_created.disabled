@@ -11,8 +11,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tag-release:
+    name: Tag existing Lambda artefacts for the release
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ghcr-lambda-artefacts
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up mise
+        uses: jdx/mise-action@v5.2.9
+        with:
+          version: "2026.11.9"
+          install: false
+      - name: Tag the published bundle and images
+        uses: NHSDigital/nhs-notify-shared-modules/.github/actions/tag-lambda-release@7.0.0
+        with:
+          releaseTag: ${{ github.event.release.tag_name }}
+
   deploy-main:
     name: Deploy changes to main in nonprod AWS Account
+    needs: tag-release
     runs-on: ubuntu-latest
 
     permissions:
@@ -26,7 +52,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5.0.0
+        uses: actions/checkout@v7.0.1
 
       - name: "Generate GitHub App token for nhs-notify-internal access"
         id: app-token
@@ -42,8 +68,8 @@ jobs:
         run: |
           bash .github/scripts/dispatch_internal_repo_workflow.sh \
             --releaseVersion "${{ github.event.release.tag_name }}" \
-            --targetWorkflow "dispatch-deploy-static-notify-bounded-context-env.yaml" ## Replace with correct targetWorkflow \
+            --targetWorkflow "dispatch-deploy-static-notify-bounded-context-env.yaml" \
             --targetEnvironment "main" \
-            --targetAccountGroup "nhs-notify-bounded-context-nonprod" ## Replace with correct targetAccountGroup \
+            --targetAccountGroup "nhs-notify-bounded-context-nonprod" \
             --targetComponent "${{ matrix.component }}" \
             --terraformAction "apply"
