@@ -29,7 +29,8 @@ package_archive() {
   : > "$scratch/entries"
   (
     cd "$dist"
-    find . \( -type f -o -type l \) -print0 | sort -z > "$scratch/build-files"
+    find . \( -type d \( -name test -o -name tests -o -name __tests__ \) -prune \) -o \
+      \( \( -type f -o -type l \) -print0 \) | sort -z > "$scratch/build-files"
     while IFS= read -r -d '' file; do
       [[ "$file" != "./$name.zip" && -f "$file" ]] || continue
       target="$payload/${file#./}"
@@ -84,6 +85,7 @@ for workspace in "$repo_root"/lambdas/*; do
     found=false
     for entry in "$dist"/*; do
       [[ -d "$entry" ]] || continue
+      case "${entry##*/}" in test|tests|__tests__) continue ;; esac
       package_archive "$name-${entry##*/}" "$entry"
       found=true
       packaged=true

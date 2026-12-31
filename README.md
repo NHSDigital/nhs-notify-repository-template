@@ -122,7 +122,8 @@ flat directory of finished ZIPs through `zipDirectory`.
 
 1. Use `pnpm run package:lambdas` for both CI and local builds. The starter skips
    image packages and discovers ZIP packages by their `build:archive`,
-   `build-lambda` or `lambda-build` script. It writes
+   `build-lambda` or `lambda-build` script. It excludes directories named
+   `test`, `tests` or `__tests__` from ZIPs and writes
    `lambdas/<name>/dist/<name>.zip`; passing a directory also exports flat copies
    for the shared action. Copy the starter scripts into a repo-owned location
    before removing the examples. The ZIP and image examples are separate Lambda
