@@ -3,11 +3,11 @@
 # Enable for a component that consumes prebuilt Lambda ZIPs or Lambda images.
 # tfscaffold sources this file before Terraform.
 repo_root=$(git rev-parse --show-toplevel) || return
+[[ "${ACTION:-}" == output ]] && return 0
 
-if [[ "${GITHUB_ACTIONS:-false}" == true ]]; then
+if [[ "${GITHUB_ACTIONS:-false}" == true && "${LAMBDA_DESTROYING:-false}" != true ]]; then
   deployment_manifest="$repo_root/lambdas/deployment-manifest.json"
   if [[ ! -f "$deployment_manifest" ]]; then
-    [[ "${ACTION:-}" == output ]] && return 0
     echo "Missing deployment manifest. Stage the Lambda bundle in Internal first." >&2
     return 1
   fi
@@ -21,12 +21,13 @@ if [[ "${GITHUB_ACTIONS:-false}" == true ]]; then
   return 0
 fi
 
-[[ "${ACTION:-}" == output ]] && return 0
 pnpm --dir "$repo_root" install --frozen-lockfile || return
 pnpm --dir "$repo_root" run package:lambdas || return
 
 if [[ -n "${TF_VAR_lambda_ecr_repository_name:-}" && -z "${TF_VAR_lambda_image_uris:-}" ]]; then
-  TF_VAR_lambda_image_uris=$(bash "$repo_root/scripts/artefacts/examples/prepare-local-lambda-images.sh" \
+  image_action=plan
+  [[ "${ACTION:-}" == apply && "${LAMBDA_DESTROYING:-false}" != true ]] && image_action=apply
+  TF_VAR_lambda_image_uris=$(ACTION="$image_action" bash "$repo_root/scripts/artefacts/examples/prepare-local-lambda-images.sh" \
     "$repo_root" "$TF_VAR_lambda_ecr_repository_name") || return
   # Terraform requires this case-sensitive name.
   export TF_VAR_lambda_image_uris # NOSONAR

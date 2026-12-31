@@ -4,7 +4,6 @@ shopt -s nullglob
 
 cd "${1:?Repository root is required}"
 repository=${2:?ECR repository name is required}
-source scripts/docker/docker.lib.sh
 images='{}'
 dockerfiles=(lambdas/*/docker/Dockerfile)
 if (( ${#dockerfiles[@]} == 0 )); then
@@ -12,10 +11,21 @@ if (( ${#dockerfiles[@]} == 0 )); then
   exit 0
 fi
 
+case "${ACTION:?Terraform action is required}" in
+  plan|apply) ;;
+  *) echo "Unsupported Terraform action: $ACTION" >&2; exit 1 ;;
+esac
+
 commit=$(git rev-parse HEAD)
 registry="${AWS_ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com"
-scratch=$(mktemp -d)
-trap 'rm -rf -- "$scratch"' EXIT
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+  ghcr_username="${GITHUB_ACTOR:-$(git config user.name || true)}"
+  if [[ -z "$ghcr_username" ]]; then
+    echo "Set GITHUB_ACTOR or configure git user.name for GHCR authentication." >&2
+    exit 1
+  fi
+  printf '%s\n' "$GITHUB_TOKEN" | docker login ghcr.io --username "$ghcr_username" --password-stdin >&2
+fi
 
 if [[ "$ACTION" == apply ]]; then
   aws ecr get-login-password --region "$REGION" |
@@ -25,14 +35,13 @@ fi
 for dockerfile in "${dockerfiles[@]}"; do
   folder=${dockerfile%/docker/Dockerfile}
   name=${folder##*/}
-  docker build --load --platform linux/amd64 --provenance=false \
-    --build-arg "BUILD_COMMIT=$commit" --iidfile "$scratch/$name.id" \
-    --file "$dockerfile" "$folder" >&2
-  image_id=$(cat "$scratch/$name.id")
+  build_image="lambda-local-$name:$commit"
+  LAMBDA_IMAGE_URI="$build_image" LAMBDA_IMAGE_REVISION="$commit" \
+    pnpm --dir "$folder" run build:container >&2
+  image_id=$(docker image inspect --format '{{.Id}}' "$build_image")
   image_hash=${image_id#sha256:}
-  uri=$(AWS_REGION="$REGION" ECR_REPO="$repository" CONTAINER_NAME="$name" \
-    CONTAINER_IMAGE_PREFIX="$PROJECT-$ENVIRONMENT-$COMPONENT" \
-    CONTAINER_IMAGE_SUFFIX="sha-${commit:0:9}-local-${image_hash:0:12}" docker-calculate-image-name)
+  tag="${PROJECT}-${ENVIRONMENT}-${COMPONENT}-$name-sha-${commit:0:9}-local-${image_hash:0:12}"
+  uri="$registry/$repository:$tag"
   docker tag "$image_id" "$uri"
   if [[ "$ACTION" == apply ]]; then
     docker push "$uri" >&2

@@ -129,8 +129,11 @@ flat directory of finished ZIPs through `zipDirectory`.
    Its ZIP packaging runs in CI. Enable the Shared Modules build, scan and upload
    steps, grant the publishing permissions listed
    in the workflow and regenerate `actions.lock`.
-   Put Lambda Dockerfiles in `lambdas/<name>/docker/Dockerfile`. The build context
-   is `lambdas/<name>/`, so `COPY` paths are relative to the Lambda workspace.
+   Put Lambda Dockerfiles in `lambdas/<name>/docker/Dockerfile` and enable the
+   package's `build:container` script. The package builds and loads the image
+   named by `LAMBDA_IMAGE_URI`, applying the `LAMBDA_IMAGE_REVISION` and
+   `LAMBDA_IMAGE_SOURCE` labels via the provided Docker Make target. The build
+   context is `lambdas/<name>/`, so `COPY` paths are relative to the workspace.
 3. Enable [cleanup](.github/workflows/cleanup-pr-lambda-artefacts.disabled)
    for PR-close retention. For static dev, configure and enable the deployment
    job in [CI](.github/workflows/cicd-1-pull-request.yaml). This deploys the
