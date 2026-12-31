@@ -12,25 +12,18 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 
 pnpm run generate-dependencies
-pnpm run build:archive
 
 if [[ -n "$zip_directory" ]]; then
   mkdir -p "$zip_directory"
 fi
 
-packaged=false
-for workspace in "$repo_root"/lambdas/*; do
-  [[ -f "$workspace/package.json" ]] || continue
-  builds_archive=$(jq -r '(.scripts // {}) | has("build:archive")' "$workspace/package.json")
-  [[ "$builds_archive" == true ]] || continue
-
-  name=${workspace##*/}
+package_archive() {
+  local name=$1 dist=$2 payload destination
   if [[ ! "$name" =~ ^[a-z0-9]+([-_][a-z0-9]+)*$ ]]; then
     echo "Invalid Lambda workspace name: $name" >&2
     exit 1
   fi
 
-  dist="$workspace/dist"
   payload="$scratch/$name"
   mkdir "$payload"
   : > "$scratch/entries"
@@ -55,14 +48,51 @@ for workspace in "$repo_root"/lambdas/*; do
     fi
     LC_ALL=C.UTF-8 xargs -0 zip -q -X -D -nw "$scratch/$name.zip" < "$scratch/entries"
   )
-  mv "$scratch/$name.zip" "$dist/$name.zip"
+  destination="$repo_root/lambdas/$name/dist"
+  mkdir -p "$destination"
+  cp "$scratch/$name.zip" "$destination/$name.zip"
   if [[ -n "$zip_directory" ]]; then
-    cp "$dist/$name.zip" "$zip_directory/$name.zip"
+    cp "$scratch/$name.zip" "$zip_directory/$name.zip"
   fi
-  packaged=true
+}
+
+packaged=false
+for workspace in "$repo_root"/lambdas/*; do
+  [[ -f "$workspace/package.json" ]] || continue
+  [[ ! -f "$workspace/docker/Dockerfile" ]] || continue
+  build_script=$(jq -r '(.scripts // {}) |
+    if has("build:archive") then "build:archive"
+    elif has("build-lambda") then "build-lambda"
+    elif has("lambda-build") then "lambda-build"
+    else "none" end' "$workspace/package.json")
+  [[ "$build_script" != none ]] || continue
+  pnpm --dir "$workspace" run "$build_script"
+  name=${workspace##*/}
+  dist="$workspace/dist"
+  [[ -d "$dist" ]] || { echo "Missing Lambda source directory: $dist" >&2; exit 1; }
+  has_root_files=false
+  for entry in "$dist"/*; do
+    if [[ -f "$entry" && "$entry" != *.zip ]]; then
+      has_root_files=true
+      break
+    fi
+  done
+  if [[ "$has_root_files" == true ]]; then
+    package_archive "$name" "$dist"
+    packaged=true
+  else
+    found=false
+    for entry in "$dist"/*; do
+      [[ -d "$entry" ]] || continue
+      package_archive "$name-${entry##*/}" "$entry"
+      found=true
+      packaged=true
+    done
+    [[ "$found" == true ]] || { echo "No files to package in $dist." >&2; exit 1; }
+  fi
 done
 
 if [[ "$packaged" == false ]]; then
-  echo "No Lambda workspaces declare build:archive." >&2
+  echo "No Lambda archive packages were found." >&2
   exit 1
 fi

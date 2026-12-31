@@ -33,6 +33,7 @@ jobs:
       - name: "Run unit test suite"
         run: |
           make test-unit
+          bash scripts/artefacts/tests/package-lambda-zips.test.sh
       - name: "Save the result of code coverage"
         uses: actions/upload-artifact@v7.0.2
         with:

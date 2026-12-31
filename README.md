@@ -120,11 +120,13 @@ Use this starter for a bounded context that publishes Lambda ZIPs to GHCR. A rep
 can replace the packaging script with its own command. The shared action takes a
 flat directory of finished ZIPs through `zipDirectory`.
 
-1. Use `pnpm run package:lambdas` for both CI and local builds. The starter builds
-   each workspace with `build:archive` and writes
-   `lambdas/<name>/dist/<name>.zip`. Passing a directory also exports flat copies
+1. Use `pnpm run package:lambdas` for both CI and local builds. The starter skips
+   image packages and discovers ZIP packages by their `build:archive`,
+   `build-lambda` or `lambda-build` script. It writes
+   `lambdas/<name>/dist/<name>.zip`; passing a directory also exports flat copies
    for the shared action. Copy the starter scripts into a repo-owned location
-   before removing the examples.
+   before removing the examples. The ZIP and image examples are separate Lambda
+   packages: `example-lambda` and `example-container-lambda`.
 2. Use [Stage 3](.github/workflows/stage-3-build.yaml) for the Lambda build.
    Its ZIP packaging runs in CI. Enable the Shared Modules build, scan and upload
    steps, grant the publishing permissions listed

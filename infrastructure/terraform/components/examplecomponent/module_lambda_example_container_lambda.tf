@@ -15,7 +15,7 @@
 
 #   package_type           = "Image"
 #   architecture           = "x86_64"
-#   image_uri              = var.lambda_image_uris["example-lambda"]
+#   image_uri              = var.lambda_image_uris["example-container-lambda"]
 #   image_repository_names = [var.lambda_ecr_repository_name]
 
 #   memory  = 128

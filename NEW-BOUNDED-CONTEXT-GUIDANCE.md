@@ -45,7 +45,8 @@ These exist to show a pattern. Delete them and copy the bits you need first.
 
 | Path | What it shows | Action |
 | ---- | ------------- | ------ |
-| `lambdas/example-lambda/` | A TypeScript lambda with Jest `config`, `build.sh` and a `Dockerfile`. | **Example.** Copy as the basis for your first lambda, then rename or delete. |
+| `lambdas/example-lambda/` | A TypeScript ZIP Lambda with Jest configuration and a build script. | **Example.** Copy, rename or delete. |
+| `lambdas/example-container-lambda/` | A TypeScript image Lambda with a Dockerfile and `build:container` script. | **Example.** Copy, rename or delete. |
 | `containers/example-app/` | A containerised Node app with a `Dockerfile` and Jest. | **Example.** Delete unless you ship a container. If you delete it, also remove `scripts/docker/`, the `docker` entry in `.github/dependabot.yaml`, any `build:container` scripts and the container lambda in `examplecomponent`, if you do not ship any other containers. |
 | `infrastructure/terraform/components/examplecomponent/` | A Terraform component wiring a zip lambda and a container lambda, remote state and `tfscaffold` locals. | **Example.** Rename it to your component, remove the lambda modules you do not need. Keep `pre.sh.disabled` and rename it to `pre.sh` if the component deploys lambdas or containers: it is where they are built (see Stage 3 in [section 4](#4-finish-the-placeholder-workflows)). |
 | `infrastructure/terraform/modules/` | Empty (`.gitkeep`). | **Keep.** Put reusable modules here. |
